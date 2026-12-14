@@ -1,0 +1,50 @@
+/* Pilzwald – Aussehen */
+
+/* Schrift lokal, damit sie auch offline da ist */
+@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600 700;font-display:swap;src:url(fonts/cormorant-latin-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:600 700;font-display:swap;src:url(fonts/cormorant-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{--bg:#050d0c;--bg2:#0b1b19;--row:#0e1f1d;--line:#1c3833;--tx:#d9f3ec;--mut:#7ea89e;--glow:#5ef2d0;--vio:#b58cff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 60% at 50% 0%,#0f2a26 0%,var(--bg) 62%) var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font:700 34px/1.1 "Cormorant Garamond",Georgia,serif;margin:0;text-align:center;letter-spacing:.02em}
+h2{font:600 22px/1.2 "Cormorant Garamond",Georgia,serif;margin:26px 0 10px;color:var(--vio)}
+.score{text-align:center;margin-top:10px}
+#n{font:700 44px/1.1 "Cormorant Garamond",Georgia,serif;color:var(--glow);text-shadow:0 0 18px rgba(94,242,208,.45)}
+.mut{color:var(--mut)}
+.small{font-size:13px}
+#stage{position:relative;display:flex;justify-content:center;align-items:center;height:250px;margin-top:6px;overflow:hidden}
+#spores{position:absolute;inset:0;pointer-events:none}
+.sp{position:absolute;bottom:0;width:4px;height:4px;border-radius:50%;background:var(--glow);box-shadow:0 0 8px var(--glow);opacity:0;animation:rise 9s linear infinite}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}20%{opacity:.8}100%{transform:translate(24px,-240px);opacity:0}}
+#tap{position:relative;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;border-radius:50%}
+#tap svg{display:block;width:200px;height:200px;filter:drop-shadow(0 0 22px rgba(94,242,208,.55));animation:pulse 3.6s ease-in-out infinite;transition:transform .08s}
+#tap:active svg{transform:scale(.94)}
+@keyframes pulse{50%{filter:drop-shadow(0 0 38px rgba(181,140,255,.7))}}
+button:focus-visible{outline:2px solid var(--glow);outline-offset:3px}
+.pop{position:fixed;pointer-events:none;color:var(--glow);font-weight:700;text-shadow:0 0 8px #000;animation:pop .9s ease-out forwards;z-index:5}
+@keyframes pop{to{transform:translateY(-70px);opacity:0}}
+#toast{margin:8px 0;padding:10px 14px;border-left:3px solid var(--vio);background:var(--bg2);border-radius:0 10px 10px 0}
+.item{display:flex;justify-content:space-between;align-items:center;gap:14px;width:100%;min-height:56px;text-align:left;margin:0 0 8px;padding:10px 14px;background:var(--row);border:0;border-left:3px solid var(--line);border-radius:0 12px 12px 0;color:var(--tx);font:inherit;cursor:pointer}
+.item b{display:block;font-weight:600}
+.item small{display:block;color:var(--mut);font-size:13px}
+.item em{font-style:normal;white-space:nowrap;color:var(--mut)}
+.item.ok{border-left-color:var(--glow);background:#102925}
+.item.ok em{color:var(--glow)}
+.item.up{border-left-color:var(--vio)}
+.item.up.ok{border-left-color:var(--vio);background:#1a1631}
+.item.up.ok em{color:var(--vio)}
+.reset{display:block;margin:28px auto 8px;background:none;border:1px solid var(--line);color:var(--mut);padding:10px 16px;border-radius:10px;font:inherit;cursor:pointer}
+h3{font:600 18px/1.2 "Cormorant Garamond",Georgia,serif;margin:18px 0 8px;color:var(--glow)}
+.ach{padding:8px 14px;margin:0 0 6px;border-left:3px solid var(--line);color:var(--mut);font-size:14px}
+.ach b{display:block;font-weight:600}
+.ach.done{border-left-color:var(--glow);color:var(--tx)}
+@media (prefers-reduced-motion:reduce){#tap svg,.sp,.pop{animation:none}}
+
+/* Spielstand sichern (Export / Import) */
+.savebtns{display:flex;gap:8px}
+.savebtns button{flex:1;margin:0;background:none;border:1px solid var(--line);color:var(--tx);padding:10px 12px;border-radius:10px;font:inherit;cursor:pointer}
+#savecode{display:block;width:100%;min-height:84px;margin:8px 0 4px;padding:10px 12px;background:var(--row);color:var(--tx);border:1px solid var(--line);border-radius:10px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical;word-break:break-all}
+#savecode:focus-visible{outline:2px solid var(--glow);outline-offset:2px}

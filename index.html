@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pilzwald</title>
+<meta name="theme-color" content="#050d0c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Pilzwald</h1>
+<div class="score">
+  <div id="n">0</div>
+  <div class="mut">Nährstoffe</div>
+  <div class="mut small"><span id="ps">0</span> pro Sekunde</div>
+</div>
+<div id="stage">
+  <div id="spores"></div>
+  <button id="tap" aria-label="Pilz antippen, um Nährstoffe zu sammeln">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <defs><radialGradient id="g" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#9dffe9"/><stop offset=".55" stop-color="#3fbfa8"/><stop offset="1" stop-color="#5b3fa8"/></radialGradient></defs>
+      <rect x="84" y="104" width="32" height="70" rx="14" fill="#d9ccb4"/>
+      <path d="M18 114C18 62 56 26 100 26s82 36 82 88z" fill="url(#g)"/>
+      <circle cx="70" cy="78" r="10" fill="#eafffa" opacity=".85"/>
+      <circle cx="116" cy="60" r="7" fill="#eafffa" opacity=".85"/>
+      <circle cx="146" cy="94" r="8" fill="#eafffa" opacity=".8"/>
+      <circle cx="98" cy="96" r="5" fill="#eafffa" opacity=".8"/>
+    </svg>
+  </button>
+</div>
+<div id="toast" hidden></div>
+<h2>Wachstum</h2>
+<div id="shop"></div>
+<h2>Die Tiefe</h2>
+<p class="mut small" id="dpi"></p>
+<div id="deep"></div>
+<h2>Erfolge</h2>
+<p class="mut small" id="achi"></p>
+<div id="ach"></div>
+<h2>Spielstand sichern</h2>
+<p class="mut small">Exportieren macht aus deinem Spielstand einen Text-Code. Heb ihn auf (z. B. in einer Notiz). Mit Importieren lädst du ihn wieder.</p>
+<div class="savebtns">
+  <button id="export" type="button">Exportieren</button>
+  <button id="import" type="button">Importieren</button>
+</div>
+<textarea id="savecode" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Hier erscheint der Code. Zum Importieren den Code hier einfügen." aria-label="Spielstand-Code"></textarea>
+<p class="mut small" id="saveinfo" aria-live="polite"></p>
+<button id="reset" class="reset">Neu anfangen</button>
+<p class="mut small" style="text-align:center">Dein Spielstand wird auf diesem Gerät im Browser gespeichert.</p>
+</main>
+<script src="js/data.js"></script>
+<script src="js/game.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
