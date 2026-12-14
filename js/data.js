@@ -58,3 +58,71 @@ PW.data = {
     {n:"Gewaltiges Geflecht",d:"Sammle insgesamt 1 Bio Nährstoffe",f:function(s){return s.all>=1e12;}}
   ]
 };
+
+// ---------------------------------------------------------------
+// Etappe 2: Wissen, Forschung, Weggabelungen, Lebensweisen
+// ---------------------------------------------------------------
+
+// Wissens-Gebäude (kosten Nährstoffe, Preis ×1,15 je Kauf).
+// a = ab wie vielen fertigen Forschungen sichtbar
+PW.data.WB = [
+  {n:"Wurzelbibliothek",d:"Alte Wurzeln speichern, was der Wald erlebt",c:200,p:0.2,a:0},
+  {n:"Lauschender Kreis",d:"Pilze lauschen gemeinsam in die Stille",c:30000,p:3,a:0},
+  {n:"Uraltes Archiv",d:"Erinnerungen aus tausend Wintern",c:2e7,p:50,a:8}
+];
+
+// Kosten und Dauer der Forschung je Stufe (w = Wissen, m = Minuten)
+PW.data.RT = [{w:30,m:2},{w:250,m:12},{w:2500,m:45},{w:25000,m:150},{w:250000,m:360}];
+
+// Forschungsbaum: 4 Äste mit je 5 Forschungen und einer Weggabelung.
+// Die Nummer einer Forschung ist Ast*5 + Stufe (0 bis 19).
+// Die Weggabelung eines Astes geht auf, wenn Stufe 2 erforscht ist.
+// Die Wirkungen stehen in game.js.
+PW.data.BR = [
+  {n:"Wachstum",r:[
+    {n:"Dichtere Sporen",d:"Sporenwolke und Myzelfaden ×3"},
+    {n:"Tiefere Fäden",d:"Meilensteine: jede Pilzart ×2 ab 25 Stück, ×4 ab 50, ×8 ab 100"},
+    {n:"Nährstoffkreislauf",d:"Gespartes Wissen stärkt den Wald: +25 % Produktion bei 10 Wissen, +50 % bei 100, +75 % bei 1.000 usw."},
+    {n:"Pilzsymbiose",d:"Jede Pilzart +2 % für jeden Pilz der Art direkt darunter"},
+    {n:"Großes Geflecht",d:"+1 % Produktion für jeden Pilz, den du besitzt"}
+   ],
+   f:[{n:"Schneller Start",d:"In der ersten Stunde einer Runde Produktion ×3"},
+      {n:"Langer Atem",d:"Produktion wächst mit der Rundenzeit: von ×1 auf ×4 nach 6 Stunden"}]},
+  {n:"Automatik",r:[
+    {n:"Fleißige Sporen",d:"Auto-Kauf für Sporenwolke und Myzelfaden"},
+    {n:"Wachsende Ringe",d:"Auto-Kauf bis zum Hexenring"},
+    {n:"Selbstwachsender Wald",d:"Auto-Kauf für alle offenen Pilzarten"},
+    {n:"Auto-Tippen",d:"Der Pilz tippt sich 2-mal pro Sekunde selbst an"},
+    {n:"Schlaues Netz",d:"Auto-Kauf nimmt immer das beste Angebot und öffnet Zonen selbst"}
+   ],
+   f:[{n:"Kräftiger Hut",d:"Tippen ×3, der Pilz tippt selbst 3-mal pro Sekunde"},
+      {n:"Stilles Myzel",d:"Pilze ×2, kauft selbst Hut-Upgrade und Wissens-Gebäude"}]},
+  {n:"Erkundung",r:[
+    {n:"Wegweiser",d:"Zonen 25 % billiger"},
+    {n:"Höhlenkunde",d:"Höhlen-Pilze ×2"},
+    {n:"Moorkunde",d:"Moor-Pilze ×2"},
+    {n:"Mondkunde",d:"Mondwald-Pilze ×2"},
+    {n:"Pfadfinder",d:"Zonen nochmal 25 % billiger, nach dem Sinken ist die Höhle sofort offen"}
+   ],
+   f:[{n:"Goldener Griff",d:"Jeder 10. eigene Tipp bringt 10 Sekunden Produktion obendrauf"},
+      {n:"Dichtes Geflecht",d:"Produktion +15 % für jede Pilzart, die du hast"}]},
+  {n:"Wissen",r:[
+    {n:"Kluge Baumeister",d:"Wissens-Gebäude 20 % billiger"},
+    {n:"Mehr Wissen",d:"Wissen ×1,5"},
+    {n:"Schnelles Denken",d:"Forschung 25 % schneller"},
+    {n:"Weitblick",d:"Offline-Ertrag bis 16 statt 8 Stunden"},
+    {n:"Meisterdenker",d:"Wissen ×2 und Forschung 25 % schneller"}
+   ],
+   f:[{n:"Schneller Forscher",d:"Forschung 1,5-mal so schnell, aber 30 % weniger Wissen"},
+      {n:"Tiefer Denker",d:"Wissen ×2, aber Forschung 30 % langsamer"}]}
+];
+
+// Lebensweisen: Wahl beim Sinken, gilt die ganze Runde.
+// tap = Faktor fürs Tippen, auto = Faktor für die Produktion der Pilze,
+// wis = Faktor fürs Wissen, tp = Anteil der Produktion, den jeder Tipp zusätzlich bringt.
+// u(s) = freigeschaltet? Neue Lebensweisen einfach hier anhängen.
+PW.data.LW = [
+  {id:"leuchtend",n:"Leuchtend",d:"Tippen ×5, jeder Tipp bringt zusätzlich 5 % der Produktion. Pilze ×0,5",tap:5,auto:0.5,wis:1,tp:0.05,u:function(s){return true;}},
+  {id:"wuchernd",n:"Wuchernd",d:"Pilze ×3, Tippen ×0,2",tap:0.2,auto:3,wis:1,tp:0,u:function(s){return true;}},
+  {id:"lauschend",n:"Lauschend",d:"Wissen ×4, Pilze und Tippen ×0,6",tap:0.6,auto:0.6,wis:4,tp:0,u:function(s){return true;}}
+];

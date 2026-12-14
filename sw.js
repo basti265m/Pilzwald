@@ -2,7 +2,7 @@
 // Ablauf: Mit Internet wird immer die neueste Version geladen und gemerkt.
 // Ohne Internet (oder wenn es zu lange dauert) kommt die gemerkte Version.
 // Bei Änderungen an der Dateiliste VERSION hochzählen.
-var VERSION = "pilzwald-1";
+var VERSION = "pilzwald-2";
 var FILES = [
   "./", "index.html", "style.css", "manifest.webmanifest",
   "js/data.js", "js/game.js", "js/storage.js", "js/ui.js", "js/main.js",
