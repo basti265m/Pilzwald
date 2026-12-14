@@ -82,6 +82,13 @@ function prodBase(now){
 // Produktion der Pilze pro Sekunde (mit Lebensweise)
 function ps(now){return prodBase(now)*lw().auto;}
 
+// Was eine Pilzart i insgesamt pro Sekunde beiträgt (mit allen Faktoren)
+function genOut(i,now){
+  var raw=0;for(var j=0;j<G.length;j++)if(s.own[j])raw+=s.own[j]*G[j].p*genMult(j);
+  if(!raw||!s.own[i])return 0;
+  return s.own[i]*G[i].p*genMult(i)/raw*ps(now);
+}
+
 // Wert eines Tipps
 function cp(now){
   var base=Math.pow(2,s.cl)*(1+0.5*s.tr[1]);
@@ -257,7 +264,7 @@ function offlineGain(now){
 PW.game = {
   s:s, fresh:fresh, applyObject:applyObject, tsum:tsum,
   has:has, fork:fork, lw:lw, lwById:lwById, lwChoices:lwChoices, runTime:runTime,
-  genMult:genMult, prodBase:prodBase, ps:ps, cp:cp, autoTaps:autoTaps, income:income,
+  genMult:genMult, genOut:genOut, prodBase:prodBase, ps:ps, cp:cp, autoTaps:autoTaps, income:income,
   wps:wps, wbCost:wbCost, wbVisible:wbVisible,
   cost:cost, ccost:ccost, zoneCost:zoneCost, dpGain:dpGain, add:add,
   resCost:resCost, resDur:resDur, resState:resState, startRes:startRes, cancelRes:cancelRes,

@@ -13,18 +13,19 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<header id="top">
+  <div class="stat" aria-label="Nährstoffe"><span class="sico" id="sico-n"></span><span class="sv"><b id="hn">0</b><span class="rate">Nährstoffe · +<span id="hps">0</span>/s</span></span></div>
+  <div class="stat wiss" aria-label="Wissen"><span class="sv"><b id="hw">0</b><span class="rate">Wissen · +<span id="hwps">0</span>/s</span></span><span class="sico" id="sico-w"></span></div>
+</header>
 <main>
+<section class="tab" id="tab-wald">
 <h1>Pilzwald</h1>
 <div class="score">
   <div id="n">0</div>
   <div class="mut">Nährstoffe</div>
   <div class="mut small"><span id="ps">0</span> pro Sekunde</div>
-  <div class="wis" id="wisline" hidden>Wissen: <b id="wn">0</b> <span class="mut small">(+<span id="wps">0</span> pro Sekunde)</span></div>
   <div class="mut small" id="lwline" hidden></div>
 </div>
-<div id="toast" hidden></div>
-
-<section class="tab" id="tab-wald">
 <div id="stage">
   <div id="spores"></div>
   <button id="tap" aria-label="Pilz antippen, um Nährstoffe zu sammeln">
@@ -41,23 +42,28 @@
 </div>
 <h2>Wachstum</h2>
 <div id="autobox"></div>
+<div id="hutbox"></div>
 <div id="shop"></div>
 <h2>Wissen</h2>
-<p class="mut small">Wissens-Gebäude kosten Nährstoffe und bringen Wissen. Mit Wissen bezahlst du die Forschung.</p>
+<p class="mut small intro">Wissens-Gebäude kosten Nährstoffe und bringen Wissen. Mit Wissen bezahlst du die Forschung.</p>
 <div id="wissen"></div>
 </section>
 
 <section class="tab" id="tab-forschung" hidden>
 <h2>Forschung</h2>
-<p class="mut small">Immer nur eine Forschung gleichzeitig. Sie läuft auch weiter, wenn die App zu ist. Erforschtes bleibt beim Sinken, die Weggabelungen wählst du nach jedem Sinken neu.</p>
 <div id="rescur"></div>
+<div id="brtabs" role="tablist" aria-label="Äste"></div>
 <div id="research"></div>
+<p class="mut small hint">Immer nur eine Forschung gleichzeitig. Sie läuft auch weiter, wenn die App zu ist. Erforschtes bleibt beim Sinken. Die Weggabelungen wählst du nach jedem Sinken neu.</p>
 </section>
 
 <section class="tab" id="tab-tiefe" hidden>
 <h2>Die Tiefe</h2>
-<p class="mut small" id="dpi"></p>
-<p class="mut small" id="lwinfo"></p>
+<div id="deephero"></div>
+<div id="lwpick" hidden></div>
+<div id="lwnow"></div>
+<h3 class="sub">Bonus-Baum <span class="pill" id="dpi"></span></h3>
+<p class="mut small">Tiefenpunkte bekommst du beim Sinken. Jede Stufe kostet einen Punkt mehr als die davor.</p>
 <div id="deep"></div>
 </section>
 
@@ -66,6 +72,7 @@
 <p class="mut small" id="achi"></p>
 <div id="ach"></div>
 <h2>Spielstand sichern</h2>
+<div class="panel">
 <p class="mut small">Exportieren macht aus deinem Spielstand einen Text-Code. Heb ihn auf (z. B. in einer Notiz). Mit Importieren lädst du ihn wieder.</p>
 <div class="savebtns">
   <button id="export" type="button">Exportieren</button>
@@ -73,10 +80,12 @@
 </div>
 <textarea id="savecode" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Hier erscheint der Code. Zum Importieren den Code hier einfügen." aria-label="Spielstand-Code"></textarea>
 <p class="mut small" id="saveinfo" aria-live="polite"></p>
+</div>
 <button id="reset" class="reset">Neu anfangen</button>
 <p class="mut small" style="text-align:center">Dein Spielstand wird auf diesem Gerät im Browser gespeichert.</p>
 </section>
 </main>
+<div id="toast" hidden></div>
 <nav id="tabs" aria-label="Bereiche">
   <button data-tab="wald" class="on">Wald</button>
   <button data-tab="forschung">Forschung<i class="dot" id="resdot" hidden></i></button>
@@ -84,6 +93,7 @@
   <button data-tab="mehr">Mehr</button>
 </nav>
 <script src="js/data.js"></script>
+<script src="js/icons.js"></script>
 <script src="js/game.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/ui.js"></script>

@@ -13,7 +13,13 @@ function fmt(x,d){
 var $=function(id){return document.getElementById(id);};
 
 var toastEl=$("toast"),toastT;
-function toast(t){toastEl.textContent=t;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){toastEl.hidden=true;},6000);}
+var toastH;
+function toast(t){
+  toastEl.textContent=t;toastEl.hidden=false;clearTimeout(toastT);clearTimeout(toastH);
+  requestAnimationFrame(function(){toastEl.classList.add("show");});
+  toastT=setTimeout(function(){toastEl.classList.remove("show");toastH=setTimeout(function(){toastEl.hidden=true;},350);},6000);
+}
+toastEl.addEventListener("click",function(){clearTimeout(toastT);toastEl.classList.remove("show");toastH=setTimeout(function(){toastEl.hidden=true;},350);});
 
 // Eine Zeile (Knopf) mit Name, Beschreibung und Preis rechts.
 function addRow(cls,onclick,par){
@@ -48,63 +54,128 @@ function showTab(name){
   for(var i=0;i<tabBtns.length;i++)tabBtns[i].classList.toggle("on",tabBtns[i].getAttribute("data-tab")===name);
   window.scrollTo(0,0);update();
 }
+for(var tj=0;tj<tabBtns.length;tj++){var ic=document.createElement("span");ic.className="tico";ic.innerHTML=PW.icons.tab[tabBtns[tj].getAttribute("data-tab")];tabBtns[tj].insertBefore(ic,tabBtns[tj].firstChild);}
 for(var ti=0;ti<tabBtns.length;ti++)tabBtns[ti].addEventListener("click",function(){showTab(this.getAttribute("data-tab"));});
 
-// --- Wachstum: Auto-Kauf-Schalter, Tipp-Upgrade, Zonen, Pilze ---
+// --- Karten (Pilze, Hut, Wissens-Gebäude) ---
+var IC=PW.icons;
+$("sico-n").innerHTML=IC.gen[2];$("sico-w").innerHTML=IC.wb[0];
+var ZACC=["#8fe08a","#5cc8ff","#e6b35c","#dfe7f7"];   // Akzentfarbe je Zone
+function el(tag,cls,par){var e=document.createElement(tag);if(cls)e.className=cls;if(par)par.appendChild(e);return e;}
+function flash(c){c.el.classList.remove("flash");void c.el.offsetWidth;c.el.classList.add("flash");}
+function addCard(par,icon,onBuy,acc){
+  var c={};c.el=el("div","card",par);if(acc)c.el.style.setProperty("--acc",acc);
+  c.buy=el("button","buy",c.el);c.buy.type="button";
+  var ico=el("span","ico",c.buy);ico.innerHTML=icon;
+  var tx=el("span","txt",c.buy);
+  var top=el("span","nmrow",tx);c.nm=el("b","",top);c.cnt=el("span","cnt",top);
+  c.st=el("span","st",tx);
+  c.price=el("em","price",c.buy);
+  c.inf=el("button","inf",c.el);c.inf.type="button";c.inf.textContent="i";c.inf.setAttribute("aria-label","Beschreibung zeigen");
+  c.desc=el("p","desc",c.el);c.desc.hidden=true;
+  var pr=el("i","prog",c.el);c.bar=el("i","",pr);
+  c.buy.addEventListener("click",function(){if(onBuy()){flash(c);store.save();update();}});
+  c.inf.addEventListener("click",function(){c.desc.hidden=!c.desc.hidden;c.inf.classList.toggle("on",!c.desc.hidden);});
+  return c;
+}
+function setCard(c,name,count,stat,price,have,desc){
+  c.nm.textContent=name;
+  c.cnt.textContent=count===null?"":count;c.cnt.style.display=count===null?"none":"";
+  c.st.textContent=stat;c.price.textContent=fmt(price);
+  if(c.desc.textContent!==desc)c.desc.textContent=desc;
+  var ok=have>=price;c.el.classList.toggle("ok",ok);
+  c.bar.style.width=(ok?100:Math.max(0,Math.min(100,100*have/price))).toFixed(1)+"%";
+}
+
+// Zugeklappte Zonen merken (nur Anzeige, nicht im Spielstand)
+var UIKEY="pilzwald-ui",uiPref={col:[]};
+try{var up0=JSON.parse(localStorage.getItem(UIKEY));if(up0&&Array.isArray(up0.col))uiPref.col=up0.col;}catch(e){}
+function saveUi(){try{localStorage.setItem(UIKEY,JSON.stringify(uiPref));}catch(e){}}
+
+// --- Wachstum: Auto-Kauf-Schalter, Hut, Zonen, Pilze ---
 var autoBtn=document.createElement("button");autoBtn.className="toggle";
 autoBtn.innerHTML="<span>Auto-Kauf</span><em></em>";$("autobox").appendChild(autoBtn);
 autoBtn.addEventListener("click",function(){s.ab=s.ab?0:1;store.save();update();});
 
-var up=addRow("up",function(){if(game.buyClick()){store.save();update();}});
-var zr=[];
+var hut=addCard($("hutbox"),IC.hut,function(){return game.buyClick();},"#5ef2d0");
+hut.el.classList.add("hut");
+var zr=[],rows=[];
 Z.forEach(function(zn,k){
-  var h=document.createElement("h3");h.textContent=zn.n;$("shop").appendChild(h);
-  var box=document.createElement("div");$("shop").appendChild(box);
-  var u=null;
-  if(k>0){u=addRow("up",function(){if(game.buyZone(k)){store.save();toast(zn.t+".");update();}});}
-  zr.push({h:h,box:box,u:u});
+  var sec=el("section","zone",$("shop"));sec.style.setProperty("--acc",ZACC[k]);
+  var head=el("button","zhead",sec);head.type="button";
+  var zi=el("span","ico",head);zi.innerHTML=IC.zone[k];
+  var zt=el("span","ztxt",head);var zb=el("b","",zt);zb.textContent=zn.n;var zs=el("small","",zt);
+  el("span","chev",head);
+  var body=el("div","zbody",sec);
+  var ex=null;
+  if(k>0){ex=addCard(body,IC.zone[k],function(){if(game.buyZone(k)){toast(zn.t+".");return true;}return false;},ZACC[k]);ex.el.classList.add("explore");}
+  head.addEventListener("click",function(){if(s.z<=k)return;uiPref.col[k]=!uiPref.col[k];saveUi();update();});
+  zr.push({sec:sec,head:head,sm:zs,body:body,ex:ex});
 });
-var rows=[];
-G.forEach(function(g,i){rows.push(addRow("",function(){if(game.buyGen(i)){store.save();update();}},zr[ZI[i]].box));});
+G.forEach(function(g,i){rows.push(addCard(zr[ZI[i]].body,IC.gen[i],function(){return game.buyGen(i);},ZACC[ZI[i]]));});
 
 // --- Wissens-Gebäude ---
 var wr=[];
-WB.forEach(function(b,k){wr.push(addRow("",function(){if(game.buyWB(k)){store.save();update();}},$("wissen")));});
+WB.forEach(function(b,k){wr.push(addCard($("wissen"),IC.wb[k],function(){return game.buyWB(k);},"#b58cff"));});
 
 // --- Forschung ---
-var resArm=armer(4000),forkArm=armer(4000),cancelArm=armer(4000);
-var cur=document.createElement("div");cur.className="cur";
-cur.innerHTML='<b></b><div class="bar"><i></i></div><div class="row"><span class="mut small"></span><button class="small-btn" type="button">Abbrechen</button></div>';
-$("rescur").appendChild(cur);
-var curName=cur.querySelector("b"),curBar=cur.querySelector(".bar i"),curInfo=cur.querySelector(".row span"),curBtn=cur.querySelector("button");
-var curIdle=document.createElement("p");curIdle.className="mut small";$("rescur").appendChild(curIdle);
+var BRACC=["#8fe08a","#5ef2d0","#5cc8ff","#b58cff"];   // Akzentfarbe je Ast
+var cancelArm=armer(4000),forkArm=armer(4000);
+// Laufende Forschung oben
+var cur=el("div","cur",$("rescur"));
+cur.innerHTML='<span class="ico"></span><span class="ctxt"><span class="lbl">In Arbeit</span><b></b><span class="bar"><i></i></span><span class="mut small"></span></span><button class="small-btn" type="button">Abbrechen</button>';
+var curIco=cur.querySelector(".ico"),curName=cur.querySelector("b"),curBar=cur.querySelector(".bar i"),curInfo=cur.querySelector(".ctxt .small"),curBtn=cur.querySelector("button");
+curIco.innerHTML=IC.tab.forschung;
+var curIdle=el("div","cur idle",$("rescur"));
+curIdle.innerHTML='<span class="ico"></span><span class="ctxt"><b></b><span class="mut small"></span></span>';
+curIdle.querySelector(".ico").innerHTML=IC.tab.forschung;
 curBtn.addEventListener("click",function(){
   if(!s.rc)return;
-  if(cancelArm("c",function(){curBtn.textContent="Wirklich abbrechen?";})){game.cancelRes();store.save();toast("Forschung abgebrochen. Du hast dein Wissen zurück.");}
+  if(cancelArm("c",function(){curBtn.textContent="Wirklich?";})){game.cancelRes();store.save();toast("Forschung abgebrochen. Du hast dein Wissen zurück.");}
   update();
 });
-var rr=[],fr=[];
+// Ast-Auswahl
+if(!(uiPref.br>=0&&uiPref.br<BR.length))uiPref.br=0;
+var bt=[];
 BR.forEach(function(br,b){
-  var h=document.createElement("h3");h.textContent=br.n;$("research").appendChild(h);
+  var x=el("button","brt",$("brtabs"));x.type="button";x.setAttribute("role","tab");x.style.setProperty("--acc",BRACC[b]);
+  x.innerHTML='<b></b><small></small><i class="dot" hidden></i>';x.querySelector("b").textContent=br.n;
+  x.addEventListener("click",function(){uiPref.br=b;saveUi();update();});
+  bt.push(x);
+});
+// Die Bäume: Knoten auf einer Linie, die Gabelung teilt die Linie
+var trees=[],rr=[],fr=[];
+BR.forEach(function(br,b){
+  var tree=el("div","tree",$("research"));tree.style.setProperty("--acc",BRACC[b]);
   br.r.forEach(function(r,t){
     var id=b*5+t;
-    rr[id]=addRow("",function(){
+    var n=el("div","node",tree);
+    el("span","pin",n);
+    var c=el("button","ncard",n);c.type="button";
+    var top=el("span","nrow",c);var nm=el("b","",top);nm.textContent=r.n;var mark=el("em","",top);
+    var ds=el("span","nd",c);ds.textContent=r.d;
+    var meta=el("span","nmeta",c);
+    c.addEventListener("click",function(){
       var st=game.resState(id);
       if(st==="ok"){game.startRes(id,now());store.save();toast("Forschung gestartet: "+r.n+".");}
       else if(st==="poor")toast("Dafür fehlt dir noch Wissen.");
       else if(st==="busy")toast("Es läuft schon eine Forschung. Immer nur eine gleichzeitig.");
       else if(st==="lock")toast("Erst „"+game.resName(id-1)+"“ erforschen.");
       update();
-    },$("research"));
+    });
+    rr[id]={n:n,mark:mark,meta:meta};
     if(t===1){
-      var f=document.createElement("div");f.className="fork";
-      var p=document.createElement("p");f.appendChild(p);
-      var two=document.createElement("div");two.className="two";f.appendChild(two);
+      var f=el("div","node fnode",tree);
+      var pin=el("span","pin",f);pin.innerHTML=IC.fork;
+      var fb=el("div","fbox",f);
+      var p=el("p","flbl",fb);
+      var sp=el("span","split",fb);
+      sp.innerHTML='<svg viewBox="0 0 100 14" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1H75M25 1V14M75 1V14" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+      var two=el("div","two",fb);
       var opts=br.f.map(function(o,v){
-        var bt=document.createElement("button");bt.type="button";bt.className="opt";
-        var nb=document.createElement("b");nb.textContent=o.n;var sm=document.createElement("small");sm.textContent=o.d;
-        bt.appendChild(nb);bt.appendChild(sm);two.appendChild(bt);
-        bt.addEventListener("click",function(){
+        var x=el("button","opt",two);x.type="button";
+        var nb=el("b","",x);nb.textContent=o.n;var sm=el("small","",x);sm.textContent=o.d;
+        x.addEventListener("click",function(){
           if(!game.forkOpen(b)){toast("Diese Weggabelung geht auf, wenn „"+br.r[1].n+"“ erforscht ist.");return;}
           if(s.fk[b])return;
           if(forkArm(b+"-"+v,function(){toast("Nochmal tippen, um „"+o.n+"“ zu wählen. Der andere Weg ist dann bis zum nächsten Sinken gesperrt.");})){
@@ -112,133 +183,167 @@ BR.forEach(function(br,b){
           }
           update();
         });
-        return bt;
+        return x;
       });
-      $("research").appendChild(f);
-      fr[b]={box:f,p:p,opts:opts};
+      fr[b]={n:f,p:p,opts:opts};
     }
   });
+  trees.push(tree);
 });
 
-// --- Die Tiefe: Sinken, Lebensweise wählen, Bonus-Baum ---
-var arm=false;
-var sinkRow=addRow("up",function(){
-  var g=game.dpGain();if(g<1)return;
+// --- Die Tiefe: Sinken, Lebensweise, Bonus-Baum ---
+var LWACC={leuchtend:"#ffd36e",wuchernd:"#8fe08a",lauschend:"#b58cff"};
+function lwAcc(id){return LWACC[id]||"#5ef2d0";}
+var hero=el("button","hero",$("deephero"));hero.type="button";
+hero.innerHTML='<span class="ico"></span><span class="htxt"><b>In die Tiefe sinken</b><span class="mut small hs1"></span><span class="bar"><i></i></span><span class="mut small hs2"></span></span><em></em>';
+hero.querySelector(".ico").innerHTML=IC.tab.tiefe;
+var heroS1=hero.querySelector(".hs1"),heroS2=hero.querySelector(".hs2"),heroBar=hero.querySelector(".bar i"),heroEm=hero.querySelector("em");
+var arm=false,lwBox=$("lwpick");
+hero.addEventListener("click",function(){
+  var g=game.dpGain();
+  if(g<1){toast("Sinken geht erst, wenn du in dieser Runde genug Nährstoffe gesammelt hast.");return;}
   if(!arm&&lwBox.hidden){arm=true;toast("Nochmal tippen, um in die Tiefe zu sinken. Dein Fortschritt wird zurückgesetzt, die Tiefenpunkte und die Forschung bleiben. Danach wählst du eine Lebensweise.");setTimeout(function(){arm=false;},5000);return;}
   arm=false;lwBox.hidden=false;update();
-},$("deep"));
-var lwBox=document.createElement("div");lwBox.className="lwpick";lwBox.hidden=true;$("deep").appendChild(lwBox);
-var lwHead=document.createElement("p");lwHead.textContent="Wähle deine Lebensweise für die neue Runde:";lwBox.appendChild(lwHead);
+});
+var lwHead=el("p","",lwBox);lwHead.textContent="Wähle deine Lebensweise für die neue Runde:";
 var lwRows=[];
 LW.forEach(function(l){
-  var r=addRow("up",function(){
+  var x=el("button","lwc",lwBox);x.type="button";x.style.setProperty("--acc",lwAcc(l.id));
+  x.innerHTML='<span class="ico"></span><span class="ltxt"><b></b><small></small></span>';
+  x.querySelector(".ico").innerHTML=IC.lw[l.id]||IC.star;x.querySelector("b").textContent=l.n;x.querySelector("small").textContent=l.d;
+  x.addEventListener("click",function(){
     if(game.dpGain()<1){lwBox.hidden=true;update();return;}
     var g=game.sink(l.id,now());lwBox.hidden=true;
-    store.save();toast("Du sinkst tiefer: +"+g+" Tiefenpunkte. Lebensweise: "+l.n+".");update();
-  },lwBox);
-  r.nm.textContent=l.n;r.ds.textContent=l.d;r.l=l;lwRows.push(r);
+    store.save();toast("Du sinkst tiefer: +"+g+" Tiefenpunkte. Lebensweise: "+l.n+".");showTab("wald");
+  });
+  lwRows.push({b:x,l:l});
 });
-var lwCancel=document.createElement("button");lwCancel.className="small-btn";lwCancel.type="button";lwCancel.textContent="Doch nicht sinken";lwBox.appendChild(lwCancel);
+var lwCancel=el("button","small-btn",lwBox);lwCancel.type="button";lwCancel.textContent="Doch nicht sinken";
 lwCancel.addEventListener("click",function(){lwBox.hidden=true;update();});
+var lwNow=el("div","lwnow",$("lwnow"));
+lwNow.innerHTML='<span class="ico"></span><span class="ltxt"><span class="lbl">Lebensweise dieser Runde</span><b></b><small></small></span>';
+var lwNowIco=lwNow.querySelector(".ico"),lwNowB=lwNow.querySelector("b"),lwNowS=lwNow.querySelector("small");
+var tr=[];
+T.forEach(function(t,j){tr.push(addCard($("deep"),IC.tr[j],function(){return game.buyTrait(j);},"#b58cff"));});
 
 // --- Erfolge ---
 var ar=[];
-A.forEach(function(a){var e=document.createElement("div");e.className="ach";var b=document.createElement("b");b.textContent=a.n;e.appendChild(b);e.appendChild(document.createTextNode(a.d));$("ach").appendChild(e);ar.push(e);});
-
-var tr=[];
-var trHead=document.createElement("h3");trHead.textContent="Bonus-Baum";$("deep").appendChild(trHead);
-T.forEach(function(t,j){tr.push(addRow("up",function(){if(game.buyTrait(j)){store.save();update();}},$("deep")));});
+A.forEach(function(a){
+  var e=el("div","badge",$("ach"));
+  e.innerHTML='<span class="ico"></span><b></b><small></small>';
+  e.querySelector(".ico").innerHTML=IC.star;e.querySelector("b").textContent=a.n;e.querySelector("small").textContent=a.d;
+  ar.push(e);
+});
 
 // --- Alles neu anzeigen ---
 function update(){
   var t=now();
+  var inc=game.income(t),wp=game.wps();
   $("n").textContent=fmt(s.n);
-  $("ps").textContent=fmt(game.income(t),1);
-  $("wisline").hidden=false;
-  $("wn").textContent=fmt(s.w);
-  $("wps").textContent=fmt(game.wps(),1);
+  $("ps").textContent=fmt(inc,1);
+  $("hn").textContent=fmt(s.n);$("hps").textContent=fmt(inc,1);
+  $("hw").textContent=fmt(s.w);$("hwps").textContent=fmt(wp,1);
   var L=game.lwById(s.lw);
   $("lwline").hidden=!L;if(L)$("lwline").textContent="Lebensweise: "+L.n;
 
   // Wald
   autoBtn.style.display=game.hasAuto()?"":"none";
   autoBtn.classList.toggle("on",!!s.ab);autoBtn.querySelector("em").textContent=s.ab?"an":"aus";
-  up.nm.textContent="Kräftigerer Hut";
-  up.ds.textContent="Jeder Tipp bringt "+fmt(game.cp(t))+", danach "+fmt(game.cp(t)+(Math.pow(2,s.cl)*(1+0.5*s.tr[1]))*(game.fork(1)===1?3:1)*game.lw().tap);
-  up.c.textContent=fmt(game.ccost());
-  up.b.classList.toggle("ok",s.n>=game.ccost());
+  var cpv=game.cp(t),nxt=cpv+(Math.pow(2,s.cl)*(1+0.5*s.tr[1]))*(game.fork(1)===1?3:1)*game.lw().tap;
+  setCard(hut,"Kräftigerer Hut",null,"Tipp: "+fmt(cpv)+" → "+fmt(nxt),game.ccost(),s.n,"Jeder Kauf verdoppelt, was ein Tipp auf den Pilz bringt.");
   var ms=game.has(0,1);
   G.forEach(function(g,i){
-    var r=rows[i],o=s.own[i];
-    r.nm.textContent=g.n+" ("+o+")";
-    var hint="";
-    if(ms){var nx=o<25?25:o<50?50:o<100?100:0;if(nx)hint=", Meilenstein bei "+nx;}
-    r.ds.textContent=g.d+", je +"+fmt(g.p,1)+" pro Sekunde"+hint;
-    r.c.textContent=fmt(game.cost(i));
-    r.b.classList.toggle("ok",s.n>=game.cost(i));
+    var c=rows[i],o=s.own[i],out=game.genOut(i,t);
+    var st=o?"+"+fmt(out,1)+"/s":"je +"+fmt(g.p,1)+"/s";
+    if(ms){var nx=o<25?25:o<50?50:o<100?100:0;if(nx)st+=" · ×2\u00a0ab\u00a0"+nx;}
+    setCard(c,g.n,o||null,st,game.cost(i),s.n,g.d+"."+(o?" Jeder bringt gerade +"+fmt(out/o,1)+" pro Sekunde.":""));
+    c.el.classList.toggle("none",!o);
   });
   zr.forEach(function(q,k){
-    q.h.style.display=s.z>=k?"":"none";q.box.style.display=s.z>k?"":"none";
-    if(q.u){var zc=game.zoneCost(k);q.u.b.style.display=s.z===k?"":"none";q.u.nm.textContent=Z[k].n+" erkunden";q.u.ds.textContent="Dort warten neue Pilze";q.u.c.textContent=fmt(zc);q.u.b.classList.toggle("ok",s.n>=zc);}
+    var open=s.z>k,teaser=s.z===k&&k>0;
+    q.sec.style.display=open||teaser?"":"none";
+    q.sec.classList.toggle("teaser",teaser);
+    var col=open&&!!uiPref.col[k];q.sec.classList.toggle("col",col);
+    if(open){
+      var arts=0,cnt=0,sum=0;
+      G.forEach(function(g,i){if(ZI[i]===k){if(s.own[i])arts++;cnt+=s.own[i];sum+=game.genOut(i,t);}});
+      q.sm.textContent=cnt?cnt+" Pilze · +"+fmt(sum,1)+"/s":"noch keine Pilze";
+    }else q.sm.textContent="noch nicht entdeckt";
+    rows.forEach(function(c,i){if(ZI[i]===k)c.el.style.display=open?"":"none";});
+    if(q.ex){q.ex.el.style.display=teaser?"":"none";if(teaser)setCard(q.ex,Z[k].n+" erkunden",null,"Dort warten 3 neue Pilzarten",game.zoneCost(k),s.n,Z[k].t+".");}
   });
   WB.forEach(function(b,k){
-    var r=wr[k],vis=game.wbVisible(k),c=game.wbCost(k);
-    r.b.style.display=vis?"":"none";
-    r.nm.textContent=b.n+" ("+s.wb[k]+")";
-    r.ds.textContent=b.d+", je +"+fmt(b.p,1)+" Wissen pro Sekunde";
-    r.c.textContent=fmt(c);r.b.classList.toggle("ok",s.n>=c);
+    var c=wr[k],vis=game.wbVisible(k),o=s.wb[k];
+    c.el.style.display=vis?"":"none";
+    var mult=o?game.wps()/(function(){var x=0;for(var j=0;j<WB.length;j++)x+=s.wb[j]*WB[j].p;return x||1;})():1;
+    setCard(c,b.n,o||null,o?"+"+fmt(o*b.p*mult,1)+" Wissen/s":"je +"+fmt(b.p,1)+" Wissen/s",game.wbCost(k),s.n,b.d+".");
   });
 
   // Forschung
-  var anyOk=false;
+  var sel=uiPref.br,anyOk=false,forkWait=false;
+  bt.forEach(function(x,b){
+    var d=0,ok=false;for(var q=0;q<5;q++){if(game.has(b,q))d++;if(game.resState(b*5+q)==="ok")ok=true;}
+    var fw=game.forkOpen(b)&&!s.fk[b];
+    if(ok)anyOk=true;if(fw)forkWait=true;
+    x.classList.toggle("on",b===sel);x.setAttribute("aria-selected",b===sel?"true":"false");
+    x.querySelector("small").textContent=d+"/5";
+    x.querySelector(".dot").hidden=!((ok&&!s.rc)||fw);
+  });
+  trees.forEach(function(tr,b){tr.hidden=b!==sel;});
   if(s.rc){
     cur.hidden=false;curIdle.hidden=true;
-    var left=game.resLeft(t);
-    curName.textContent="In Arbeit: "+game.resName(s.rc.i);
+    var left=game.resLeft(t),rb=Math.floor(s.rc.i/5);
+    cur.style.setProperty("--acc",BRACC[rb]);
+    curName.textContent=game.resName(s.rc.i);
     curBar.style.width=Math.min(100,100*(1-left/s.rc.d)).toFixed(1)+"%";
-    curInfo.textContent="noch "+fmtDur(left);
+    curInfo.textContent="noch "+fmtDur(left)+" · "+BR[rb].n;
   }else{
-    cur.hidden=true;curIdle.hidden=false;
-    curIdle.textContent=s.rd.length>=20?"Alles erforscht!":"Gerade wird nichts erforscht. Tippe unten auf eine Forschung, um sie zu starten.";
+    cur.hidden=true;curIdle.hidden=false;curBtn.textContent="Abbrechen";
+    var all=s.rd.length>=20;
+    curIdle.querySelector("b").textContent=all?"Alles erforscht!":"Gerade wird nichts erforscht";
+    curIdle.querySelector(".small").textContent=all?"Der Wald weiß alles, was es zu wissen gibt.":"Wähle einen Ast und tippe auf eine leuchtende Forschung.";
   }
-  if(!s.rc)curBtn.textContent="Abbrechen";
   for(var id=0;id<20;id++){
-    var r=rr[id],st=game.resState(id),info=BR[Math.floor(id/5)].r[id%5];
-    r.b.className="item "+(st==="ok"?"ok":st==="done"?"done":st==="run"?"run":st==="lock"?"lock":st==="busy"?"busy":"");
-    r.nm.textContent=info.n;
-    r.ds.textContent=st==="lock"?info.d+" · Erst: "+game.resName(id-1):info.d;
-    r.c.textContent=st==="done"?"✓ erforscht":st==="run"?"läuft":fmt(game.resCost(id))+" Wissen\n"+fmtLen(game.resDur(id));
-    if(st==="ok")anyOk=true;
+    var r=rr[id],st=game.resState(id);
+    r.n.className="node s-"+st;
+    r.mark.textContent=st==="done"?"✓":"";
+    r.meta.textContent=st==="done"?"erforscht":st==="run"?"läuft · noch "+fmtDur(game.resLeft(t)):
+      (st==="lock"?"Erst: "+game.resName(id-1)+" · ":"")+fmt(game.resCost(id))+" Wissen · "+fmtLen(game.resDur(id));
   }
   BR.forEach(function(br,b){
     var f=fr[b],open=game.forkOpen(b),ch=s.fk[b];
-    f.box.classList.toggle("lock",!open);
-    f.p.textContent=!open?"Weggabelung – geht auf, wenn „"+br.r[1].n+"“ erforscht ist":ch?"Weggabelung – gewählt bis zum nächsten Sinken":"Weggabelung – wähle einen Weg (gilt bis zum Sinken)";
-    f.opts.forEach(function(bt,v){
-      bt.classList.toggle("pick",ch===v+1);
-      bt.classList.toggle("off",!!ch&&ch!==v+1);
-    });
+    f.n.className="node fnode "+(!open?"s-lock":ch?"s-done":"s-ok");
+    f.p.textContent=!open?"Weggabelung · geht auf nach „"+br.r[1].n+"“":ch?"Weggabelung · gewählt bis zum nächsten Sinken":"Weggabelung · wähle einen Weg";
+    f.opts.forEach(function(x,v){x.classList.toggle("pick",ch===v+1);x.classList.toggle("off",!!ch&&ch!==v+1);});
   });
-  $("resdot").hidden=!(!s.rc&&anyOk&&s.rd.length<20);
+  $("resdot").hidden=!((!s.rc&&anyOk)||forkWait);
 
   // Tiefe
-  var gp=game.dpGain();
+  var gp=game.dpGain(),mult=1+0.1*s.tr[4];
+  var lo=Math.pow(gp/mult,2)*1e6,hi=Math.pow((gp+1)/mult,2)*1e6;
   if(gp<1)lwBox.hidden=true;
-  sinkRow.nm.textContent="In die Tiefe sinken";
-  sinkRow.ds.textContent=gp>0?"Neustart: du bekommst "+gp+" Tiefenpunkte":"Möglich ab 1 Mio Nährstoffen in einer Runde";
-  sinkRow.c.textContent=gp>0?"+"+gp:"";
-  sinkRow.b.classList.toggle("ok",gp>0);
-  $("dpi").textContent="Tiefenpunkte: "+s.dp;
-  $("lwinfo").textContent=L?"Lebensweise dieser Runde: "+L.n+" – "+L.d+".":"Noch keine Lebensweise. Du wählst sie beim Sinken.";
-  var ch=game.lwChoices();
-  lwRows.forEach(function(r){r.b.style.display=ch.indexOf(r.l)>=0?"":"none";});
-  T.forEach(function(tt,j){var r=tr[j],lv=s.tr[j],full=lv>=tt.m,c=lv+1;
-    r.nm.textContent=tt.n+" (Stufe "+lv+")";r.ds.textContent=tt.d;r.c.textContent=full?"max":c+" Pkt";
-    r.b.classList.toggle("ok",!full&&s.dp>=c);});
+  hero.classList.toggle("ok",gp>0);
+  heroS1.textContent=gp>0?"Neustart: du bekommst "+gp+" Tiefenpunkte":"Möglich ab "+fmt(hi)+" Nährstoffen in einer Runde";
+  heroBar.style.width=Math.max(0,Math.min(100,100*(s.tot-lo)/(hi-lo))).toFixed(1)+"%";
+  heroS2.textContent=(gp>0?"Nächster Punkt bei ":"Diese Runde: "+fmt(s.tot)+" von ")+fmt(hi);
+  heroEm.textContent=gp>0?"+"+gp:"";
+  $("dpi").textContent=s.dp+" Punkte";
+  lwNow.style.setProperty("--acc",L?lwAcc(L.id):"#7ea89e");
+  lwNowIco.innerHTML=L?(IC.lw[L.id]||IC.star):IC.star;
+  lwNowB.textContent=L?L.n:"Noch keine";
+  lwNowS.textContent=L?L.d:"Du wählst sie beim Sinken. Sie gilt dann für die ganze Runde.";
+  var chs=game.lwChoices();
+  lwRows.forEach(function(r){r.b.style.display=chs.indexOf(r.l)>=0?"":"none";});
+  T.forEach(function(tt,j){
+    var c=tr[j],lv=s.tr[j],full=lv>=tt.m,k=lv+1;
+    setCard(c,tt.n,lv+"/"+tt.m,tt.d,full?1:k,full?0:s.dp,"Stufe "+lv+" von "+tt.m+". Die nächste Stufe kostet "+k+" Tiefenpunkte.");
+    c.price.textContent=full?"max":k+" Pkt";
+    c.el.classList.toggle("full",full);if(full){c.el.classList.remove("ok");c.bar.style.width="100%";}
+  });
 
   // Erfolge
   game.checkAch().forEach(function(a){toast("Erfolg: "+a.n+" (+5 % Produktion)");});
-  $("achi").textContent="Erfolge: "+s.ac.length+" von "+A.length+", jeder gibt +5 % Produktion";
+  $("achi").textContent=s.ac.length+" von "+A.length+" erreicht · jeder gibt +5 % Produktion";
   A.forEach(function(a,i){ar[i].classList.toggle("done",s.ac.indexOf(i)>=0);});
 }
 
