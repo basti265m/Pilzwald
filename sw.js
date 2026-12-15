@@ -2,10 +2,10 @@
 // Ablauf: Mit Internet wird immer die neueste Version geladen und gemerkt.
 // Ohne Internet (oder wenn es zu lange dauert) kommt die gemerkte Version.
 // Bei Änderungen an der Dateiliste VERSION hochzählen.
-var VERSION = "pilzwald-4";
+var VERSION = "pilzwald-5";
 var FILES = [
   "./", "index.html", "style.css", "manifest.webmanifest",
-  "js/data.js", "js/icons.js", "js/game.js", "js/storage.js", "js/ui.js", "js/main.js",
+  "js/data.js", "js/icons.js","js/world.js", "js/game.js", "js/storage.js", "js/ui.js", "js/main.js",
   "fonts/cormorant-latin.woff2", "fonts/cormorant-latin-ext.woff2",
   "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png"
 ];

@@ -116,20 +116,125 @@ function qtyLabel(b,o){
 
 var hut=addCard($("hutbox"),IC.hut,function(){return game.buyClick();},"#5ef2d0");
 hut.el.classList.add("hut");
-var zr=[],rows=[];
-Z.forEach(function(zn,k){
-  var sec=el("section","zone",$("shop"));sec.style.setProperty("--acc",ZACC[k]);
-  var head=el("button","zhead",sec);head.type="button";
-  var zi=el("span","ico",head);zi.innerHTML=IC.zone[k];
-  var zt=el("span","ztxt",head);var zb=el("b","",zt);zb.textContent=zn.n;var zs=el("small","",zt);
-  el("span","chev",head);
-  var body=el("div","zbody",sec);
-  var ex=null;
-  if(k>0){ex=addCard(body,IC.zone[k],function(){if(game.buyZone(k)){toast(zn.t+".");return true;}return false;},ZACC[k]);ex.el.classList.add("explore");}
-  head.addEventListener("click",function(){if(s.z<=k)return;uiPref.col[k]=!uiPref.col[k];saveUi();update();});
-  zr.push({sec:sec,head:head,sm:zs,body:body,ex:ex});
+// --- Das Myzel-Feld ---
+var W=PW.world,CELLS=W.cells,R=D.R;
+var fieldBox=el("div","fieldbox",$("shop"));
+var sky=el("div","sky",fieldBox);
+var fieldEl=el("div","field",fieldBox);
+var panel=el("div","cpanel",$("shop"));
+var fhint=el("p","fhint",$("shop"));fhint.textContent="Tippe auf ein Feld, um zu pflanzen oder eine Kolonie anzusehen.";
+var exBox=el("div","",$("shop"));
+var sel=-1,panelKey="",compArmed=null,compT=null;
+var hexes=CELLS.map(function(cl,c){
+  var b=el("button","hex",fieldEl);b.type="button";b.style.setProperty("--acc",ZACC[cl.z]);
+  var inner=el("span","hin",b);
+  var ic=el("span","hic",inner),lv=el("b","hlv",inner),hu=el("span","hhu",inner);
+  b.addEventListener("click",function(){sel=sel===c?-1:c;panelKey="";update();});
+  return {b:b,ic:ic,lv:lv,hu:hu,p:-2};
 });
-G.forEach(function(g,i){rows.push(addCard(zr[ZI[i]].body,IC.gen[i],function(){return game.buyBulk("g",i,bm())>0;},ZACC[ZI[i]]));});
+function layoutField(){
+  var wd=Math.min(fieldBox.clientWidth||340,440),size=wd/(7*Math.sqrt(3)),hw=Math.sqrt(3)*size;
+  fieldEl.style.height=(size*2+size*1.5*6)+"px";
+  CELLS.forEach(function(cl,c){
+    var x=size*Math.sqrt(3)*(cl.q+cl.r/2),y=size*1.5*cl.r,st=hexes[c].b.style;
+    st.width=hw+"px";st.height=(2*size)+"px";
+    st.left="calc(50% + "+(x-hw/2)+"px)";st.top=(y+size*4.5)+"px";
+  });
+}
+window.addEventListener("resize",layoutField);
+var exCards=Z.map(function(zn,k){
+  if(!k)return null;
+  var c=addCard(exBox,IC.zone[k],function(){if(game.buyZone(k)){toast(zn.t+". Neue Felder sind frei!");return true;}return false;},ZACC[k]);
+  c.el.classList.add("explore");return c;
+});
+function pct(x){return Math.round(x*100)+" %";}
+function factorTxt(f){
+  if(typeof f[1]==="string")return f[0]+" "+f[1].replace("+","+ ");
+  return f[0]+" ×"+(Math.round(f[1]*100)/100).toString().replace(".",",");
+}
+// Ein Knopf im Detailbereich: Klicks laufen über data-a (Aktion) und data-i (Pilzart)
+panel.addEventListener("click",function(e){
+  var t=e.target.closest("[data-a]");if(!t||sel<0)return;
+  var a=t.getAttribute("data-a"),ok=false;
+  if(a==="plant"){var i=+t.getAttribute("data-i");ok=game.plant(sel,i,now());if(ok)toast(G[i].n+" gepflanzt.");}
+  else if(a==="lv"){ok=game.buyBulk("c",sel,bm())>0;}
+  else if(a==="comp"){
+    // zweimal tippen zum Bestätigen
+    if(compArmed!=="c"+sel){compArmed="c"+sel;clearTimeout(compT);compT=setTimeout(function(){compArmed=null;update();},3500);update();return;}
+    compArmed=null;clearTimeout(compT);
+    var r=game.compost(sel,now());
+    if(r){ok=true;toast("Kompostiert: +"+fmt(r.n)+" Pilze, Humus jetzt "+r.h+(r.dh>1?" (doppelt dank Moorhexe)":"")+".");panelKey="";}
+  }
+  else if(a==="close"){sel=-1;panelKey="";update();return;}
+  if(ok){store.save();update();}
+});
+function stateOf(c){var e=s.cells[c];return !game.zoneOpen(CELLS[c].z)?"lock":e.p>=0?"col":"empty";}
+function updateField(t){
+  if(!fieldEl.style.height)layoutField();
+  var fi=game.fieldInfo(t);
+  var ph=W.PHASE_NAME[fi.ph],mo=W.MOON_NAME[fi.mo];
+  sky.innerHTML="<span class='ph ph-"+fi.ph+"'>"+ph+"</span><span>"+mo+"</span>";
+  CELLS.forEach(function(cl,c){
+    var h=hexes[c],e=s.cells[c],st=stateOf(c);
+    h.b.className="hex "+st+(c===sel?" sel":"");
+    if(h.p!==e.p){h.p=e.p;h.ic.innerHTML=e.p>=0?IC.gen[e.p]:"";}
+    h.lv.textContent=e.p>=0?e.l:"";
+    h.hu.textContent=e.h?"•".repeat(e.h):"";
+    var af=e.p>=0?game.ageFactor(c,t):1;
+    h.b.style.setProperty("--wilt",((1-af)*2).toFixed(2));   // 0 = frisch, 1 = ganz welk
+    h.b.classList.toggle("ripe",e.p>=0&&game.canCompost(c,t));
+  });
+  // Detailbereich
+  fhint.hidden=sel>=0;
+  if(sel<0){panel.hidden=true;panelKey="";}
+  else{
+    panel.hidden=false;
+    var e=s.cells[sel],cl=CELLS[sel],st=stateOf(sel),key=sel+"|"+st+"|"+e.p+"|"+s.z;
+    panel.style.setProperty("--acc",ZACC[cl.z]);
+    if(key!==panelKey){
+      panelKey=key;
+      var hd="<div class='cphead'><b>"+(st==="col"?G[e.p].n:Z[cl.z].n)+"</b><small>"+(st==="col"?Z[cl.z].n:"Feld")+(e.h?" · Humus "+e.h:"")+"</small><button type='button' class='cpx' data-a='close' aria-label='Schließen'>×</button></div>";
+      var body="";
+      if(st==="lock")body="<p class='cphint'>Dieses Feld gehört zur Zone <b>"+Z[cl.z].n+"</b>. Erkunde sie zuerst (unten).</p>";
+      else if(st==="empty"){
+        body="<p class='cphint'>Was soll hier wachsen?</p>";
+        G.forEach(function(g,i){if(D.ZI[i]!==cl.z)return;
+          body+="<button type='button' class='pl' data-a='plant' data-i='"+i+"'><span class='ico'>"+IC.gen[i]+"</span><span class='txt'><b>"+g.n+"</b><small>"+R[i]+"</small></span><em data-f='pp"+i+"'></em></button>";});
+      }else{
+        body="<div class='cpstat'><span data-f='out'></span><span data-f='age'></span></div>"+
+          "<div class='chips' data-f='chips'></div>"+
+          "<p class='cprule'>"+R[e.p]+"</p>"+
+          "<div class='cpbtns'><button type='button' class='lvb' data-a='lv'><span>Stufe&nbsp;+</span><em data-f='lvp'></em></button>"+
+          "<button type='button' class='cmb' data-a='comp'><span data-f='cmt'>Kompostieren</span><small data-f='cmg'></small></button></div>";
+      }
+      panel.innerHTML=hd+body;
+    }
+    var q=function(f){return panel.querySelector("[data-f='"+f+"']");};
+    if(st==="empty"){
+      G.forEach(function(g,i){var x=q("pp"+i);if(!x)return;
+        var can=game.canPlant(sel,i),c=game.cost(i);
+        x.textContent=can?fmt(c):"schon da";x.parentNode.classList.toggle("ok",can&&s.n>=c);x.parentNode.disabled=!can;});
+    }else if(st==="col"){
+      var out=fi.out[sel],age=game.cellAge(sel,t),af=game.ageFactor(sel,t);
+      q("out").textContent="Stufe "+e.l+" · +"+fmt(out,1)+"/s";
+      q("age").textContent=age<game.BLOOM?"blüht noch "+fmtLen(game.BLOOM-age):af>0.5?"welkt · "+pct(af)+" Kraft":"verwelkt · 50 % Kraft";
+      var parts=fi.parts[sel]||[];
+      var ch=parts.map(function(f){var bad=typeof f[1]==="number"&&f[1]<1;return "<span class='chip"+(bad?" bad":"")+"'>"+factorTxt(f)+"</span>";}).join("");
+      var cx=q("chips");if(cx.innerHTML!==ch)cx.innerHTML=ch||"<span class='chip'>keine Boni</span>";
+      var bk=game.bulkInfo("c",sel,bm()),lb=q("lvp");
+      lb.textContent=fmt(bk.c)+(bm()===1?"":" · "+qtyLabel(bk,e.l));lb.parentNode.classList.toggle("ok",s.n>=bk.c);
+      var cc=game.canCompost(sel,t),cb=q("cmt").parentNode;
+      cb.disabled=!cc;cb.classList.toggle("ok",cc);
+      q("cmt").textContent=cc&&compArmed==="c"+sel?"Sicher? Nochmal tippen":"Kompostieren";
+      q("cmg").textContent=cc?"+"+fmt(game.compostGain(sel,t))+" · Humus +"+game.compostHumus(sel):"geht nach der Blüte";
+    }
+  }
+  exCards.forEach(function(c,k){
+    if(!c)return;var teaser=s.z===k;
+    c.el.style.display=teaser?"":"none";
+    if(teaser)setCard(c,Z[k].n+" erkunden",null,"Öffnet neue Felder am Rand",game.zoneCost(k),s.n,Z[k].t+". Dort wachsen 3 neue Pilzarten.");
+  });
+}
 
 // --- Wissens-Gebäude ---
 var wr=[];
@@ -272,28 +377,7 @@ function update(){
   renderBuffs(t);
   var cpv=game.cp(t),nxt=cpv+(Math.pow(2,s.cl)*(1+0.5*s.tr[1]))*(game.fork(1)===1?3:1)*game.lw().tap;
   setCard(hut,"Kräftigerer Hut",null,"Tipp: "+fmt(cpv)+" → "+fmt(nxt),game.ccost(),s.n,"Jeder Kauf verdoppelt, was ein Tipp auf den Pilz bringt.");
-  var ms=game.has(0,1);
-  G.forEach(function(g,i){
-    var c=rows[i],o=s.own[i],out=game.genOut(i,t);
-    var st=o?"+"+fmt(out,1)+"/s":"je +"+fmt(g.p,1)+"/s";
-    if(ms){var nx=o<25?25:o<50?50:o<100?100:0;if(nx)st+=" · ×2\u00a0ab\u00a0"+nx;}
-    var bk=game.bulkInfo("g",i,bm());
-    setCard(c,g.n,o||null,st,bk.c,s.n,g.d+"."+(o?" Jeder bringt gerade +"+fmt(out/o,1)+" pro Sekunde.":""),qtyLabel(bk,o));
-    c.el.classList.toggle("none",!o);
-  });
-  zr.forEach(function(q,k){
-    var open=s.z>k,teaser=s.z===k&&k>0;
-    q.sec.style.display=open||teaser?"":"none";
-    q.sec.classList.toggle("teaser",teaser);
-    var col=open&&!!uiPref.col[k];q.sec.classList.toggle("col",col);
-    if(open){
-      var arts=0,cnt=0,sum=0;
-      G.forEach(function(g,i){if(ZI[i]===k){if(s.own[i])arts++;cnt+=s.own[i];sum+=game.genOut(i,t);}});
-      q.sm.textContent=cnt?cnt+" Pilze · +"+fmt(sum,1)+"/s":"noch keine Pilze";
-    }else q.sm.textContent="noch nicht entdeckt";
-    rows.forEach(function(c,i){if(ZI[i]===k)c.el.style.display=open?"":"none";});
-    if(q.ex){q.ex.el.style.display=teaser?"":"none";if(teaser)setCard(q.ex,Z[k].n+" erkunden",null,"Dort warten 3 neue Pilzarten",game.zoneCost(k),s.n,Z[k].t+".");}
-  });
+  updateField(t);
   WB.forEach(function(b,k){
     var c=wr[k],vis=game.wbVisible(k),o=s.wb[k];
     c.el.style.display=vis?"":"none";

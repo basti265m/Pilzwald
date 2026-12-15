@@ -20,6 +20,23 @@ PW.data = {
     {n:"Mondbaum",d:"Seine Wurzeln reichen bis zum Waldgeist",c:7.5e13,p:8e9}
   ],
 
+  // Regel jeder Pilzart auf dem Myzel-Feld (gleiche Reihenfolge wie G)
+  R: [
+    "+10 % für jede benachbarte Sporenwolke",
+    "Gibt allen Nachbarn +15 %",
+    "Gibt allen Nachbarn +25 %, nachts +50 %",
+    "×3, wenn alle 6 Nachbarfelder bepflanzt sind",
+    "+5 % für jede Kolonie, mit der es über Nachbarn verbunden ist",
+    "Bekommt zusätzlich die Hälfte seines stärksten Nachbarn",
+    "×2, wenn kein Nachbarfeld bepflanzt ist",
+    "Nachts ×3, am Tag nur ×0,5",
+    "In der Dämmerung ×3. Nachbarn welken 1,5-mal so schnell, geben beim Kompostieren aber doppelt Humus",
+    "+20 % für jedes Humusfeld in bis zu 2 Feldern Abstand",
+    "Bei Vollmond ×4. Nachbarn welken nicht",
+    "Gibt allen Nachbarn nachts +50 %",
+    "Alle Kolonien im Mondwald ×2. Nur einer pro Feld"
+  ],
+
   // Zu welcher Zone (Index in Z) gehört welcher Pilz aus G?
   ZI: [0,0,0,0,1,1,1,2,2,2,3,3,3],
 
@@ -81,17 +98,17 @@ PW.data.RT = [{w:30,m:2},{w:250,m:12},{w:2500,m:45},{w:25000,m:150},{w:250000,m:
 PW.data.BR = [
   {n:"Wachstum",r:[
     {n:"Dichtere Sporen",d:"Sporenwolke und Myzelfaden ×3"},
-    {n:"Tiefere Fäden",d:"Meilensteine: jede Pilzart ×2 ab 25 Stück, ×4 ab 50, ×8 ab 100"},
+    {n:"Tiefere Fäden",d:"Meilensteine: jede Kolonie ×2 ab Stufe 25, ×4 ab 50, ×8 ab 100"},
     {n:"Nährstoffkreislauf",d:"Gespartes Wissen stärkt den Wald: +25 % Produktion bei 10 Wissen, +50 % bei 100, +75 % bei 1.000 usw."},
-    {n:"Pilzsymbiose",d:"Jede Pilzart +2 % für jeden Pilz der Art direkt darunter"},
+    {n:"Pilzsymbiose",d:"Benachbarte Kolonien verschiedener Arten geben sich je +10 %"},
     {n:"Großes Geflecht",d:"+1 % Produktion für jeden Pilz, den du besitzt"}
    ],
    f:[{n:"Schneller Start",d:"In der ersten Stunde einer Runde Produktion ×3"},
       {n:"Langer Atem",d:"Produktion wächst mit der Rundenzeit: von ×1 auf ×4 nach 6 Stunden"}]},
   {n:"Automatik",r:[
-    {n:"Fleißige Sporen",d:"Auto-Kauf für Sporenwolke und Myzelfaden"},
-    {n:"Wachsende Ringe",d:"Auto-Kauf bis zum Hexenring"},
-    {n:"Selbstwachsender Wald",d:"Auto-Kauf für alle offenen Pilzarten"},
+    {n:"Fleißige Sporen",d:"Auto-Kauf: Sporenwolke- und Myzelfaden-Kolonien wachsen von selbst"},
+    {n:"Wachsende Ringe",d:"Auto-Kauf für alle Kolonien bis zum Hexenring"},
+    {n:"Selbstwachsender Wald",d:"Auto-Kauf für alle Kolonien auf dem Feld"},
     {n:"Auto-Tippen",d:"Der Pilz tippt sich 2-mal pro Sekunde selbst an"},
     {n:"Schlaues Netz",d:"Auto-Kauf nimmt immer das beste Angebot und öffnet Zonen selbst"}
    ],
