@@ -70,7 +70,7 @@ function addCard(par,icon,onBuy,acc){
   var tx=el("span","txt",c.buy);
   var top=el("span","nmrow",tx);c.nm=el("b","",top);c.cnt=el("span","cnt",top);
   c.st=el("span","st",tx);
-  c.price=el("em","price",c.buy);
+  c.price=el("em","price",c.buy);c.pv=el("span","",c.price);c.pq=el("small","",c.price);
   c.inf=el("button","inf",c.el);c.inf.type="button";c.inf.textContent="i";c.inf.setAttribute("aria-label","Beschreibung zeigen");
   c.desc=el("p","desc",c.el);c.desc.hidden=true;
   var pr=el("i","prog",c.el);c.bar=el("i","",pr);
@@ -78,10 +78,10 @@ function addCard(par,icon,onBuy,acc){
   c.inf.addEventListener("click",function(){c.desc.hidden=!c.desc.hidden;c.inf.classList.toggle("on",!c.desc.hidden);});
   return c;
 }
-function setCard(c,name,count,stat,price,have,desc){
+function setCard(c,name,count,stat,price,have,desc,qty){
   c.nm.textContent=name;
   c.cnt.textContent=count===null?"":count;c.cnt.style.display=count===null?"none":"";
-  c.st.textContent=stat;c.price.textContent=fmt(price);
+  c.st.textContent=stat;c.pv.textContent=fmt(price);c.pq.textContent=qty||"";c.pq.style.display=qty?"":"none";
   if(c.desc.textContent!==desc)c.desc.textContent=desc;
   var ok=have>=price;c.el.classList.toggle("ok",ok);
   c.bar.style.width=(ok?100:Math.max(0,Math.min(100,100*have/price))).toFixed(1)+"%";
@@ -89,13 +89,30 @@ function setCard(c,name,count,stat,price,have,desc){
 
 // Zugeklappte Zonen merken (nur Anzeige, nicht im Spielstand)
 var UIKEY="pilzwald-ui",uiPref={col:[]};
-try{var up0=JSON.parse(localStorage.getItem(UIKEY));if(up0&&Array.isArray(up0.col))uiPref.col=up0.col;}catch(e){}
+try{var up0=JSON.parse(localStorage.getItem(UIKEY));if(up0){if(Array.isArray(up0.col))uiPref.col=up0.col;uiPref.br=up0.br;uiPref.bm=up0.bm;}}catch(e){}
 function saveUi(){try{localStorage.setItem(UIKEY,JSON.stringify(uiPref));}catch(e){}}
 
 // --- Wachstum: Auto-Kauf-Schalter, Hut, Zonen, Pilze ---
 var autoBtn=document.createElement("button");autoBtn.className="toggle";
 autoBtn.innerHTML="<span>Auto-Kauf</span><em></em>";$("autobox").appendChild(autoBtn);
 autoBtn.addEventListener("click",function(){s.ab=s.ab?0:1;store.save();update();});
+
+// --- Kaufmenge: ×1, ×10, ×25, Nächste, Max ---
+var BM=[[1,"×1"],[10,"×10"],[25,"×25"],["next","Nächste"],["max","Max"]];
+if(!BM.some(function(m){return m[0]===uiPref.bm;}))uiPref.bm=1;
+function bm(){return uiPref.bm;}
+var bmBtns=BM.map(function(m){
+  var x=el("button","bm",$("bulk"));x.type="button";x.textContent=m[1];x.setAttribute("role","radio");
+  x.addEventListener("click",function(){uiPref.bm=m[0];saveUi();update();});
+  return x;
+});
+function qtyLabel(b,o){
+  var m=bm();
+  if(m===1)return "";
+  if(m==="next")return "bis "+(o+b.n)+" (+"+b.n+")";
+  if(m==="max")return "Max ("+(s.n>=b.c?b.n:0)+")";
+  return "×"+m;
+}
 
 var hut=addCard($("hutbox"),IC.hut,function(){return game.buyClick();},"#5ef2d0");
 hut.el.classList.add("hut");
@@ -112,11 +129,11 @@ Z.forEach(function(zn,k){
   head.addEventListener("click",function(){if(s.z<=k)return;uiPref.col[k]=!uiPref.col[k];saveUi();update();});
   zr.push({sec:sec,head:head,sm:zs,body:body,ex:ex});
 });
-G.forEach(function(g,i){rows.push(addCard(zr[ZI[i]].body,IC.gen[i],function(){return game.buyGen(i);},ZACC[ZI[i]]));});
+G.forEach(function(g,i){rows.push(addCard(zr[ZI[i]].body,IC.gen[i],function(){return game.buyBulk("g",i,bm())>0;},ZACC[ZI[i]]));});
 
 // --- Wissens-Gebäude ---
 var wr=[];
-WB.forEach(function(b,k){wr.push(addCard($("wissen"),IC.wb[k],function(){return game.buyWB(k);},"#b58cff"));});
+WB.forEach(function(b,k){wr.push(addCard($("wissen"),IC.wb[k],function(){return game.buyBulk("w",k,bm())>0;},"#b58cff"));});
 
 // --- Forschung ---
 var BRACC=["#8fe08a","#5ef2d0","#5cc8ff","#b58cff"];   // Akzentfarbe je Ast
@@ -249,6 +266,10 @@ function update(){
   // Wald
   autoBtn.style.display=game.hasAuto()?"":"none";
   autoBtn.classList.toggle("on",!!s.ab);autoBtn.querySelector("em").textContent=s.ab?"an":"aus";
+  bmBtns.forEach(function(x,j){var on=BM[j][0]===bm();x.classList.toggle("on",on);x.setAttribute("aria-checked",on?"true":"false");});
+  var km=game.nextKM(s.kc);
+  $("kcline").textContent="Käufe in dieser Runde: "+s.kc+" · goldener Pilz bei "+km+" (noch "+(km-s.kc)+")";
+  renderBuffs(t);
   var cpv=game.cp(t),nxt=cpv+(Math.pow(2,s.cl)*(1+0.5*s.tr[1]))*(game.fork(1)===1?3:1)*game.lw().tap;
   setCard(hut,"Kräftigerer Hut",null,"Tipp: "+fmt(cpv)+" → "+fmt(nxt),game.ccost(),s.n,"Jeder Kauf verdoppelt, was ein Tipp auf den Pilz bringt.");
   var ms=game.has(0,1);
@@ -256,7 +277,8 @@ function update(){
     var c=rows[i],o=s.own[i],out=game.genOut(i,t);
     var st=o?"+"+fmt(out,1)+"/s":"je +"+fmt(g.p,1)+"/s";
     if(ms){var nx=o<25?25:o<50?50:o<100?100:0;if(nx)st+=" · ×2\u00a0ab\u00a0"+nx;}
-    setCard(c,g.n,o||null,st,game.cost(i),s.n,g.d+"."+(o?" Jeder bringt gerade +"+fmt(out/o,1)+" pro Sekunde.":""));
+    var bk=game.bulkInfo("g",i,bm());
+    setCard(c,g.n,o||null,st,bk.c,s.n,g.d+"."+(o?" Jeder bringt gerade +"+fmt(out/o,1)+" pro Sekunde.":""),qtyLabel(bk,o));
     c.el.classList.toggle("none",!o);
   });
   zr.forEach(function(q,k){
@@ -276,7 +298,8 @@ function update(){
     var c=wr[k],vis=game.wbVisible(k),o=s.wb[k];
     c.el.style.display=vis?"":"none";
     var mult=o?game.wps()/(function(){var x=0;for(var j=0;j<WB.length;j++)x+=s.wb[j]*WB[j].p;return x||1;})():1;
-    setCard(c,b.n,o||null,o?"+"+fmt(o*b.p*mult,1)+" Wissen/s":"je +"+fmt(b.p,1)+" Wissen/s",game.wbCost(k),s.n,b.d+".");
+    var bw=game.bulkInfo("w",k,bm());
+    setCard(c,b.n,o||null,o?"+"+fmt(o*b.p*mult,1)+" Wissen/s":"je +"+fmt(b.p,1)+" Wissen/s",bw.c,s.n,b.d+".",qtyLabel(bw,o));
   });
 
   // Forschung
@@ -337,7 +360,7 @@ function update(){
   T.forEach(function(tt,j){
     var c=tr[j],lv=s.tr[j],full=lv>=tt.m,k=lv+1;
     setCard(c,tt.n,lv+"/"+tt.m,tt.d,full?1:k,full?0:s.dp,"Stufe "+lv+" von "+tt.m+". Die nächste Stufe kostet "+k+" Tiefenpunkte.");
-    c.price.textContent=full?"max":k+" Pkt";
+    c.pv.textContent=full?"max":k+" Pkt";
     c.el.classList.toggle("full",full);if(full){c.el.classList.remove("ok");c.bar.style.width="100%";}
   });
 
@@ -345,6 +368,43 @@ function update(){
   game.checkAch().forEach(function(a){toast("Erfolg: "+a.n+" (+5 % Produktion)");});
   $("achi").textContent=s.ac.length+" von "+A.length+" erreicht · jeder gibt +5 % Produktion";
   A.forEach(function(a,i){ar[i].classList.toggle("done",s.ac.indexOf(i)>=0);});
+}
+
+// --- Boni-Leiste unter dem Kopf ---
+var buffBox=$("buffs"),buffEls={};
+[["grow","Wachstumsschub ×7"],["tap","Tipp-Rausch ×15"]].forEach(function(b){
+  var x=el("span","buff "+b[0],buffBox);x.hidden=true;buffEls[b[0]]={el:x,txt:b[1]};
+});
+function renderBuffs(t){
+  var any=false;
+  for(var k in buffEls){var left=game.buffLeft(k,t),e=buffEls[k];e.el.hidden=!left;if(left){any=true;e.el.textContent=e.txt+" · "+fmtDur(left);}}
+  buffBox.classList.toggle("on",any);
+}
+
+// --- Goldener Pilz ---
+var goldBtn=$("gold");
+function goldShow(){
+  var w=window.innerWidth,h=window.innerHeight;
+  var x=16+Math.random()*Math.max(0,w-32-84),y=90+Math.random()*Math.max(0,h-90-170-84);
+  goldBtn.style.left=Math.round(x)+"px";goldBtn.style.top=Math.round(y)+"px";
+  goldBtn.classList.remove("fade");goldBtn.hidden=false;goldBtn._until=Date.now()+15000;
+}
+function goldHide(){goldBtn.hidden=true;goldBtn.classList.remove("fade");}
+goldBtn.addEventListener("click",function(e){
+  var t=now(),r=game.goldClaim(t);goldHide();if(!r)return;
+  var txt=r.k==="grow"?"Wachstumsschub! Pilze ×7 für 30 Sekunden.":r.k==="tap"?"Tipp-Rausch! Tippen ×15 für 20 Sekunden.":
+          r.k==="wis"?"Wissensfunke! +"+fmt(r.v)+" Wissen.":"Nährstoff-Regen! +"+fmt(r.v)+" Nährstoffe.";
+  pop(e.clientX||w2(),e.clientY||200,r.n+"!");toast(txt);store.save();update();
+});
+function w2(){return window.innerWidth/2;}
+// Wird vom Spieltakt aufgerufen
+function goldStep(t){
+  game.takeKmHits().forEach(function(k){toast(k+" Käufe! Ein goldener Pilz wächst.");});
+  if(document.hidden)return;
+  var r=game.goldTick(t);
+  if(r==="spawn")goldShow();
+  else if(r==="gone")goldHide();
+  else if(!goldBtn.hidden&&goldBtn._until-t<4000)goldBtn.classList.add("fade");
 }
 
 // --- Tippen auf den Pilz ---
@@ -398,5 +458,5 @@ $("import").addEventListener("click",function(){
   else{say("Laden hat nicht geklappt.");}
 });
 
-PW.ui = {fmt:fmt, toast:toast, update:update, showTab:showTab};
+PW.ui = {fmt:fmt, toast:toast, update:update, showTab:showTab, goldStep:goldStep};
 })();

@@ -15,9 +15,10 @@ var HOUR = 3600000;
 //  rc = laufende Forschung {i: Nummer, s: Start, d: Dauer in ms, w: bezahltes Wissen} oder null
 //  fk = Weggabelungen je Ast (0 = offen, 1 = Weg A, 2 = Weg B)
 //  lw = Lebensweise ("" = keine)   rs = Start der Runde   ab = Auto-Kauf an (1) oder aus (0)
+//  kc = Käufe in dieser Runde (für die Käufe-Meilensteine)
 function fresh(){
   return {n:0,tot:0,all:0,sk:0,ac:[],z:1,dp:0,own:[0,0,0,0,0,0,0,0,0,0,0,0,0],tr:[0,0,0,0,0,0],cl:0,t:Date.now(),
-    w:0,wb:[0,0,0],rd:[],rc:null,fk:[0,0,0,0],lw:"",rs:Date.now(),ab:1};
+    w:0,wb:[0,0,0],rd:[],rc:null,fk:[0,0,0,0],lw:"",rs:Date.now(),ab:1,kc:0};
 }
 var s = fresh();
 
@@ -42,6 +43,7 @@ function applyObject(o){
   s.lw=lwById(o.lw)?o.lw:"";
   s.rs=num(o.rs)||Date.now();
   s.ab=o.ab===0?0:1;
+  s.kc=Math.max(0,Math.floor(num(o.kc)));
   return true;
 }
 
@@ -80,7 +82,7 @@ function prodBase(now){
   return t;
 }
 // Produktion der Pilze pro Sekunde (mit Lebensweise)
-function ps(now){return prodBase(now)*lw().auto;}
+function ps(now){return prodBase(now)*lw().auto*(buffOn("grow",now)?7:1);}
 
 // Was eine Pilzart i insgesamt pro Sekunde beiträgt (mit allen Faktoren)
 function genOut(i,now){
@@ -95,7 +97,7 @@ function cp(now){
   var L=lw();
   var v=base+L.tp*prodBase(now);
   if(fork(1)===1)v*=3;                                         // Kräftiger Hut
-  return v*L.tap;
+  return v*L.tap*(buffOn("tap",now)?15:1);
 }
 // Automatische Tipps pro Sekunde
 function autoTaps(){return (has(1,3)?2:0)+(fork(1)===1?3:0);}
@@ -157,11 +159,11 @@ function chooseFork(b,v,now){
 }
 
 // --- Kaufen (gibt true zurück, wenn gekauft wurde) ---
-function buyClick(){var c=ccost();if(s.n>=c){s.n-=c;s.cl++;return true;}return false;}
-function buyGen(i){var c=cost(i);if(s.n>=c){s.n-=c;s.own[i]++;return true;}return false;}
+function buyClick(){var c=ccost();if(s.n>=c){s.n-=c;s.cl++;countBuy();return true;}return false;}
+function buyGen(i){var c=cost(i);if(s.n>=c){s.n-=c;s.own[i]++;countBuy();return true;}return false;}
 function buyZone(k){var c=zoneCost(k);if(s.z===k&&s.n>=c){s.n-=c;s.z++;return true;}return false;}
 function buyTrait(j){var lv=s.tr[j];if(lv<T[j].m&&s.dp>=lv+1){s.dp-=lv+1;s.tr[j]++;return true;}return false;}
-function buyWB(k){if(!wbVisible(k))return false;var c=wbCost(k);if(s.n>=c){s.n-=c;s.wb[k]++;return true;}return false;}
+function buyWB(k){if(!wbVisible(k))return false;var c=wbCost(k);if(s.n>=c){s.n-=c;s.wb[k]++;countBuy();return true;}return false;}
 
 // --- Auto-Kauf ---
 // Welche Pilzarten darf der Auto-Kauf kaufen?
@@ -225,7 +227,7 @@ function sink(lwId,now){
   for(var k=0;k<s.wb.length;k++)s.wb[k]=0;
   for(var f=0;f<4;f++)s.fk[f]=0;
   s.lw=lwById(lwId)?lwId:"";
-  s.rs=now;goldCount=0;
+  s.rs=now;goldCount=0;s.kc=0;
   if(has(2,4))s.z=2;                                           // Pfadfinder: Höhle offen
   return g;
 }
@@ -234,7 +236,7 @@ function lwChoices(){return LW.filter(function(l){return l.u(s);});}
 // Alles auf Anfang (Knopf "Neu anfangen").
 function resetAll(now){
   s.n=0;s.tot=0;s.all=0;s.sk=0;s.ac=[];s.z=1;s.dp=0;s.tr=[0,0,0,0,0,0];s.cl=0;s.own=[0,0,0,0,0,0,0,0,0,0,0,0,0];
-  s.w=0;s.wb=[0,0,0];s.rd=[];s.rc=null;s.fk=[0,0,0,0];s.lw="";s.rs=now||Date.now();s.ab=1;goldCount=0;
+  s.w=0;s.wb=[0,0,0];s.rd=[];s.rc=null;s.fk=[0,0,0,0];s.lw="";s.rs=now||Date.now();s.ab=1;s.kc=0;goldCount=0;buffs.grow=0;buffs.tap=0;gold.queue=0;gold.until=0;
 }
 
 // Prüft Erfolge und gibt die neu erreichten zurück (für die Meldung).
@@ -261,6 +263,84 @@ function offlineGain(now){
   return res;
 }
 
+// --- Goldener Pilz und Boni (nicht im Spielstand: kurzlebig) ---
+var GOLD_MIN=4*60000,GOLD_MAX=8*60000,GOLD_SHOW=15000;
+var buffs={grow:0,tap:0};                     // Ende des Bonus (Zeit in ms)
+function buffOn(k,now){return (now||Date.now())<buffs[k];}
+function buffLeft(k,now){return Math.max(0,buffs[k]-(now||Date.now()));}
+var gold={next:0,until:0,queue:0};            // nächster Auftritt, sichtbar bis, Meilenstein-Pilze in der Warteschlange
+function goldPlan(now){gold.next=now+GOLD_MIN+Math.random()*(GOLD_MAX-GOLD_MIN);}
+// Spieltakt für den goldenen Pilz. Gibt "spawn" zurück, wenn er jetzt erscheinen soll,
+// "gone", wenn er unberührt verblasst ist, sonst "".
+function goldTick(now){
+  if(!gold.next)goldPlan(now);
+  if(gold.until){if(now>=gold.until){gold.until=0;return "gone";}return "";}
+  if(gold.queue>0){gold.queue--;gold.until=now+GOLD_SHOW;return "spawn";}
+  if(now>=gold.next){goldPlan(now);gold.until=now+GOLD_SHOW;return "spawn";}
+  return "";
+}
+function goldVisible(){return gold.until>0;}
+// Ertrag pro Sekunde ohne laufende Boni (für den Nährstoff-Regen)
+function baseIncome(now){var g=buffs.grow,t=buffs.tap;buffs.grow=0;buffs.tap=0;var v=income(now);buffs.grow=g;buffs.tap=t;return v;}
+// Goldenen Pilz antippen. Gibt {k: Art, n: Name, v: Menge oder Sekunden} zurück, oder null.
+function goldClaim(now){
+  if(!gold.until)return null;
+  gold.until=0;
+  var r=Math.random(),k=r<0.40?"grow":r<0.75?"rain":r<0.90?"tap":"wis";
+  if(k==="wis"&&wps()<=0)k="rain";
+  if(k==="grow"){buffs.grow=now+30000;return {k:k,n:"Wachstumsschub",v:30};}
+  if(k==="tap"){buffs.tap=now+20000;return {k:k,n:"Tipp-Rausch",v:20};}
+  if(k==="wis"){var w=wps()*600;s.w+=w;return {k:k,n:"Wissensfunke",v:w};}
+  var x=Math.max(100,baseIncome(now)*600);add(x);return {k:"rain",n:"Nährstoff-Regen",v:x};
+}
+
+// --- Käufe-Meilensteine: 10, 25, 50, 100, 250, 500, 1000, dann alle 500 ---
+var KM=[10,25,50,100,250,500,1000];
+function nextKM(kc){for(var i=0;i<KM.length;i++)if(KM[i]>kc)return KM[i];return Math.floor(kc/500)*500+500;}
+var kmHits=[];                                 // erreichte Meilensteine für die Meldung
+function countBuy(){
+  s.kc++;
+  if(s.kc===nextKM(s.kc-1)){gold.queue++;kmHits.push(s.kc);}
+}
+function takeKmHits(){var h=kmHits;kmHits=[];return h;}
+
+// --- Mehrfach-Kauf ---
+// Ziel für "Nächste": 10, 25, 50, 100, danach alle 50
+function nextMark(o){if(o<10)return 10;if(o<25)return 25;if(o<50)return 50;if(o<100)return 100;return Math.floor(o/50)*50+50;}
+// Preis eines einzelnen Stücks auf Stufe lv (genau wie beim Einzelkauf gerundet)
+function unitPrice(kind,i,lv){
+  return kind==="g"?Math.ceil(G[i].c*Math.pow(1.15,lv)*Math.pow(0.96,s.tr[2]))
+                   :Math.ceil(WB[i].c*Math.pow(1.15,lv)*(has(3,0)?0.8:1));
+}
+// Preis für n Stück ab dem jetzigen Bestand
+function priceN(kind,i,n){
+  var o=kind==="g"?s.own[i]:s.wb[i],t=0;
+  for(var j=0;j<n;j++)t+=unitPrice(kind,i,o+j);
+  return t;
+}
+// Was ein Kauf in diesem Modus bedeuten würde: {n: Anzahl, c: Preis}
+// mode: 1, 10, 25, "next" oder "max"
+function bulkInfo(kind,i,mode){
+  var o=kind==="g"?s.own[i]:s.wb[i];
+  if(mode==="max"){
+    var n=0,c=0;
+    while(n<1000){var p=unitPrice(kind,i,o+n);if(c+p>s.n)break;c+=p;n++;}
+    if(n===0)return {n:1,c:unitPrice(kind,i,o)};
+    return {n:n,c:c};
+  }
+  var k=mode==="next"?nextMark(o)-o:mode;
+  return {n:k,c:priceN(kind,i,k)};
+}
+// Kauft im gewählten Modus. Gibt die Anzahl der Käufe zurück.
+function buyBulk(kind,i,mode){
+  if(kind==="w"&&!wbVisible(i))return 0;
+  var b=bulkInfo(kind,i,mode);
+  if(s.n<b.c)return 0;
+  var got=0;
+  for(var j=0;j<b.n;j++){if(kind==="g"?buyGen(i):buyWB(i))got++;else break;}
+  return got;
+}
+
 PW.game = {
   s:s, fresh:fresh, applyObject:applyObject, tsum:tsum,
   has:has, fork:fork, lw:lw, lwById:lwById, lwChoices:lwChoices, runTime:runTime,
@@ -273,6 +353,8 @@ PW.game = {
   buyClick:buyClick, buyGen:buyGen, buyZone:buyZone, buyTrait:buyTrait, buyWB:buyWB,
   autoGenMax:autoGenMax, hasAuto:hasAuto, autoBuy:autoBuy,
   tick:tick, tap:tap, autoTap:autoTap,
-  sink:sink, resetAll:resetAll, checkAch:checkAch, offlineGain:offlineGain
+  sink:sink, resetAll:resetAll, checkAch:checkAch, offlineGain:offlineGain,
+  buffOn:buffOn, buffLeft:buffLeft, goldTick:goldTick, goldVisible:goldVisible, goldClaim:goldClaim,
+  nextKM:nextKM, takeKmHits:takeKmHits, nextMark:nextMark, priceN:priceN, bulkInfo:bulkInfo, buyBulk:buyBulk
 };
 })();

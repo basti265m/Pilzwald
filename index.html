@@ -42,6 +42,7 @@
 </div>
 <h2>Wachstum</h2>
 <div id="autobox"></div>
+<div id="bulkbox"><div id="bulk" role="radiogroup" aria-label="Kaufmenge"></div><p class="mut small" id="kcline"></p></div>
 <div id="hutbox"></div>
 <div id="shop"></div>
 <h2>Wissen</h2>
@@ -86,6 +87,15 @@
 </section>
 </main>
 <div id="toast" hidden></div>
+<div id="buffs" aria-live="polite"></div>
+<button id="gold" type="button" hidden aria-label="Goldener Pilz! Antippen für einen Bonus">
+  <svg viewBox="0 0 200 200" aria-hidden="true">
+    <defs><radialGradient id="gg" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#fff6c8"/><stop offset=".5" stop-color="#ffcf4a"/><stop offset="1" stop-color="#c77a12"/></radialGradient></defs>
+    <rect x="84" y="104" width="32" height="70" rx="14" fill="#f3e3bd"/>
+    <path d="M18 114C18 62 56 26 100 26s82 36 82 88z" fill="url(#gg)"/>
+    <circle cx="70" cy="78" r="10" fill="#fffbe8" opacity=".9"/><circle cx="116" cy="60" r="7" fill="#fffbe8" opacity=".9"/><circle cx="146" cy="94" r="8" fill="#fffbe8" opacity=".85"/>
+  </svg>
+</button>
 <nav id="tabs" aria-label="Bereiche">
   <button data-tab="wald" class="on">Wald</button>
   <button data-tab="forschung">Forschung<i class="dot" id="resdot" hidden></i></button>

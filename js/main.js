@@ -22,6 +22,7 @@ setInterval(function(){
   game.tick(dt,now);
   game.autoTap(dt,now);
   if(game.autoBuy(now)>0)store.save();
+  ui.goldStep(now);
   var id=game.checkRes(now);
   if(id>=0){store.save();ui.toast("Fertig erforscht: „"+game.resName(id)+"“.");}
   ui.update();
